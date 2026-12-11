@@ -1,0 +1,31 @@
+;; histogram with the binning loop in a native region (jolt.native). The
+;; samples go into a double-array once, outside the timed call, the way the
+;; shared bench builds its vector outside the timed call.
+(require 'harness)
+(require '[jolt.native :refer [native]])
+
+(defn hist1d
+  "Compute bins of an equal-width histogram."
+  [^doubles xs lo hi nbins]
+  (let [lo    (double lo)
+        hi    (double hi)
+        nbins (long nbins)]
+    {:min   lo
+     :max   hi
+     :width (/ (- hi lo) nbins)
+     :bins  (vec
+             (native [^doubles xs ^double lo ^double hi ^long nbins]
+               (let [width (/ (- hi lo) nbins)
+                     bins  (long-array nbins)]
+                 (dotimes [i (alength xs)]
+                   (let [x (aget xs i)]
+                     (when (and (<= lo x) (< x hi))
+                       (let [k (long (/ (- x lo) width))]
+                         (aset bins k (inc (aget bins k)))))))
+                 bins)))}))
+
+(let [N  100000
+      xs (double-array (repeatedly N rand))
+      lb 0.0
+      ub 1.0]
+  (harness/bench (hist1d xs lb ub 100)))

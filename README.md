@@ -55,10 +55,58 @@ The benches need no jolt-specific branches. jolt matches `:clj` in reader
 conditionals, so `ray` and `sleep_100` take the `Math/*` and `Thread/sleep`
 paths.
 
+### jolt-native and jank-native
+
+Both jolt and jank let you move a hot loop out of Clojure and into native
+code, and two extra runners show what that buys. The shared benches stay plain
+Clojure, so the `jolt` and `jank` series are still a like-for-like comparison.
+For each bench, `jolt-native` runs `benches/jolt-native/<bench>.jolt` and
+`jank-native` runs `benches/jank-native/<bench>.jank`. A runner with no file
+for a bench skips it.
+
+jolt uses [native regions](https://jolt-lang.net/docs/native-regions.html)
+(`jolt.native`): a block of Clojure that's checked, translated to C, and
+JIT-compiled in process under `jolt run`. jank uses `cpp/raw`, which takes a
+string of C++ that jank's clang JIT compiles. A region keeps Clojure's checks
+(long overflow raises, array indexes are bounds-checked), while the C++
+versions are plain C++ that check neither, so `jank-native` gets a little head
+start.
+
+Three benches have native versions in both. A region only takes numbers and
+primitive arrays, and the C++ versions cover the same three so the two series
+line up:
+
+| bench | jolt-native | jank-native |
+|---|---|---|
+| `fib_naive` | the recursion as a `defnative` helper | the recursion as a C++ function |
+| `loop_count` | the loop in a region | the loop in C++ |
+| `histogram` | the binning loop over a `double-array` | the binning loop over a `std::vector<double>` |
+
+Neither can take `loop_count`'s `stop?` function, so both write `zero?` in.
+The `histogram` samples are copied into the native array once, before
+timing starts, just as the shared bench builds its vector before timing. The
+timed call bins them natively and returns the bins as a persistent vector.
+
+The C++ `loop_count` has an empty `asm volatile` statement in its body.
+Without it, clang at `-O3` turns the whole loop into `return n` and the bench
+measures about 4ns. The statement emits no instructions, so the loop still
+costs one increment per iteration.
+
+`ray`, `primes`, `ruuter` and `sleep_100` have no native version. They work
+on maps, lazy seqs, strings, `rand` or sleeping, none of which a region
+accepts.
+
 jank renamed its eager-JIT flag from `--eagerness eager` to `--eager`. The
 harness passes `--eager` by default. `--local` switches to the old spelling when
 the installed jank still uses it, and `IJFY_JANK_EAGER_FLAG` overrides it
 either way.
+
+The jank harness times with `jank.perf` when it can. The jank 0.1 build of
+2026-11-27 fails to compile `jank.perf` (its `stats.jank` calls `cpp/pow` on a
+boxed number), so when the require fails, `lib/harness.jank` falls back to a
+plain loop: 3 warmup calls, then the mean of 100 timed calls, the same as the
+jolt harness. A jank that loads `jank.perf` goes back to it with no change
+here.
 
 The ruuter bench needs the submodule:
 

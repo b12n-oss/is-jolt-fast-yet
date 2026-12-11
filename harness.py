@@ -29,6 +29,10 @@ def parse_time_macro(s: str):
     return float(m.group(1))
 
 
+class SkipBenchmark(Exception):
+    """The runner has no version of this bench."""
+
+
 class Runner:
     def name(self) -> str: ...
 
@@ -122,6 +126,22 @@ class JankRunner(Runner):
         return parse_time_macro(result.stdout)
 
 
+class JankNativeRunner(JankRunner):
+    """jank running benches/jank-native/<bench>.jank, which put the hot loop
+    in C++ through cpp/raw. Benches without a variant are skipped."""
+
+    VARIANT_DIR = Path("benches/jank-native")
+
+    def name(self) -> str:
+        return "jank-native"
+
+    def run(self, file: Path) -> float:
+        variant = (self.VARIANT_DIR / file.name).with_suffix(".jank")
+        if not variant.exists():
+            raise SkipBenchmark(f"no {variant}")
+        return super().run(variant)
+
+
 class JoltRunner(Runner):
     def _run_jolt(args: list[str]):
         cmd = f"{JOLT_CMD} {' '.join(args)}"
@@ -147,11 +167,34 @@ class JoltRunner(Runner):
         return parse_time_macro(result.stdout)
 
 
+class JoltNativeRunner(JoltRunner):
+    """jolt running benches/jolt-native/<bench>.jolt, which put the hot loop
+    in a native region (jolt.native). Benches without a variant are skipped."""
+
+    VARIANT_DIR = Path("benches/jolt-native")
+
+    def name(self) -> str:
+        return "jolt-native"
+
+    def run(self, file: Path) -> float:
+        variant = (self.VARIANT_DIR / file.name).with_suffix(".jolt")
+        if not variant.exists():
+            raise SkipBenchmark(f"no {variant}")
+        return super().run(variant)
+
+
 if __name__ == "__main__":
     start_time = datetime.now(timezone.utc)
     print(start_time)
 
-    runners = [ClojureRunner(), BabashkaRunner(), JankRunner(), JoltRunner()]
+    runners = [
+        ClojureRunner(),
+        BabashkaRunner(),
+        JankRunner(),
+        JankNativeRunner(),
+        JoltRunner(),
+        JoltNativeRunner(),
+    ]
     if RUNNERS:
         runners = [r for r in runners if r.name() in RUNNERS]
     benches = list(Path("benches").glob("*.cljc"))
@@ -186,5 +229,7 @@ if __name__ == "__main__":
                             )
                             + "\n"
                         )
+                except SkipBenchmark as e:
+                    print(f"{runner.name():<20}skipped: {e}")
                 except RuntimeError as e:
                     print("Failed to run benchmark, ignoring:", e)

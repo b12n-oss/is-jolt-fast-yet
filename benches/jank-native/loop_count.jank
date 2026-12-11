@@ -1,0 +1,23 @@
+;; loop_count with the loop in C++, through jank's cpp/raw interop. C++ can't
+;; take the stop? function either, so zero? is written in as j != 0.
+;;
+;; Without the empty asm statement clang at -O3 turns the loop into
+;; `return n` and the bench times nothing. The statement emits no
+;; instructions, it only stops clang assuming what i holds, so the loop still
+;; runs once per iteration.
+(require 'harness)
+
+(cpp/raw "
+long ijfy_loop_count(long n)
+{
+  long i = 0;
+  for(long j = n; j != 0; --j)
+  {
+    ++i;
+    asm volatile(\"\" : \"+r\"(i));
+  }
+  return i;
+}
+")
+
+(harness/bench (cpp/ijfy_loop_count 10000000))

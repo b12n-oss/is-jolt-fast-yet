@@ -1,9 +1,48 @@
-(ns harness
-  (:require [jank.perf :as perf]))
+(ns harness)
+
+;; Times with jank.perf when it loads, which is upstream's method. The jank
+;; 0.1 build of 2026-11-27 can't compile jank.perf (its stats.jank calls
+;; cpp/pow on a boxed value and no overload matches), so when the require
+;; fails the harness falls back to a plain loop: 3 warmup calls, then the
+;; mean of 100 timed calls, the same shape as the jolt harness.
+(def perf? (try
+             (require 'jank.perf)
+             true
+             (catch :default _
+               false)))
 
 (def bench-opts {:epochs 100})
 
+(def fallback-opts {:warmup 3
+                    :epochs 100})
+
+(cpp/raw "
+#include <chrono>
+
+long ijfy_harness_now_ns()
+{
+  return std::chrono::duration_cast<std::chrono::nanoseconds>(
+           std::chrono::steady_clock::now().time_since_epoch())
+    .count();
+}
+")
+
+;; Results go here so the call can't be dropped as dead code.
+(def sink (volatile! nil))
+
 (defmacro bench [expr]
-  `(let [result# (perf/bench-to-data bench-opts ~expr)
-         mean#   (:mean result#)]
-     (println "Elapsed time:" mean# "s")))
+  (if perf?
+    `(let [result# (jank.perf/bench-to-data bench-opts ~expr)
+           mean#   (:mean result#)]
+       (println "Elapsed time:" mean# "s"))
+    `(let [warmup# (:warmup fallback-opts)
+           epochs# (:epochs fallback-opts)]
+       (dotimes [_# warmup#]
+         (vreset! sink ~expr))
+       (let [start# (cpp/ijfy_harness_now_ns)]
+         (dotimes [_# epochs#]
+           (vreset! sink ~expr))
+         (let [end# (cpp/ijfy_harness_now_ns)]
+           (println "Elapsed time:"
+                    (/ (* (- end# start#) 1e-9) epochs#)
+                    "s"))))))

@@ -1,0 +1,15 @@
+;; fib_naive with the recursion in a native region (jolt.native).
+(require 'harness)
+(require '[jolt.native :refer [native defnative]])
+
+(def N 30)
+
+(defnative fib [n]
+  (if (<= n 1) n
+      (+ (fib (- n 1))
+         (fib (- n 2)))))
+
+(defn fib-native [^long n]
+  (native [^long n] (fib n)))
+
+(harness/bench (println (fib-native N)))

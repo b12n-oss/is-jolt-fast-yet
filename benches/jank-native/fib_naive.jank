@@ -1,0 +1,11 @@
+;; fib_naive with the recursion in C++, through jank's cpp/raw interop.
+(require 'harness)
+
+(cpp/raw "
+long ijfy_fib(long n)
+{ return n <= 1 ? n : ijfy_fib(n - 1) + ijfy_fib(n - 2); }
+")
+
+(def N 30)
+
+(harness/bench (println (cpp/ijfy_fib N)))

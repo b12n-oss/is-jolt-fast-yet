@@ -11,7 +11,10 @@ jupyter: python3
 
 This page monitors relative performance of Clojure implementations over time,
 with [jolt](https://github.com/jolt-lang/jolt) running alongside Clojure,
-babashka and jank.
+babashka and jank. The jolt-native and jank-native series run the benches
+whose hot loop can move into native code: a
+[native region](https://jolt-lang.net/docs/native-regions.html) compiled to C
+for jolt, and C++ through `cpp/raw` for jank.
 
 Forked from [github.com:kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet),
 which is also where the benchmark sources live.

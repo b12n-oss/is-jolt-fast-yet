@@ -1,0 +1,56 @@
+;; histogram with the binning loop in C++, through jank's cpp/raw interop.
+;;
+;; The samples are copied into a C++ std::vector<double> once, outside the
+;; timed call, the way the shared bench builds its vector outside the timed
+;; call. The timed call bins them in C++, then reads the bins back into a
+;; persistent vector, so it returns the same map the shared bench does.
+;;
+;; The C++ keeps its arrays in globals, so only one histogram can be in
+;; flight at a time. That's enough for a benchmark.
+(require 'harness)
+
+(cpp/raw "
+#include <vector>
+
+static std::vector<double> ijfy_xs;
+static std::vector<long> ijfy_bins;
+
+void ijfy_xs_push(double x)
+{ ijfy_xs.push_back(x); }
+
+long ijfy_xs_count()
+{ return static_cast<long>(ijfy_xs.size()); }
+
+void ijfy_hist(double lo, double hi, long nbins)
+{
+  double const width{ (hi - lo) / nbins };
+  ijfy_bins.assign(nbins, 0);
+  for(double const x : ijfy_xs)
+  {
+    if(lo <= x && x < hi)
+    { ++ijfy_bins[static_cast<long>((x - lo) / width)]; }
+  }
+}
+
+long ijfy_bin(long k)
+{ return ijfy_bins[k]; }
+")
+
+(defn hist1d
+  "Compute bins of an equal-width histogram over the samples in ijfy_xs."
+  [lo hi nbins]
+  (let [lo    (double lo)
+        hi    (double hi)
+        nbins (long nbins)]
+    (cpp/ijfy_hist lo hi nbins)
+    {:min   lo
+     :max   hi
+     :width (/ (- hi lo) nbins)
+     :bins  (mapv (fn [k] (cpp/ijfy_bin k)) (range nbins))}))
+
+(let [N  100000
+      lb 0.0
+      ub 1.0]
+  (dotimes [_ N]
+    (cpp/ijfy_xs_push (rand)))
+  (harness/bench (hist1d lb ub 100)))

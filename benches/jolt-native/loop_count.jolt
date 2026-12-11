@@ -1,0 +1,15 @@
+;; loop_count with the loop in a native region (jolt.native). A region can't
+;; take a function argument, so the stop? predicate is written in as zero?,
+;; the one the shared bench passes.
+(require 'harness)
+(require '[jolt.native :refer [native]])
+
+(defn do-loop-count [^long n]
+  (native [^long n]
+    (loop [i 0
+           j n]
+      (if (zero? j)
+        i
+        (recur (inc i) (dec j))))))
+
+(harness/bench (do-loop-count 10000000))
