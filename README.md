@@ -5,6 +5,8 @@ Tracks relative runtime performance of Clojure dialects over time, with
 jank. It's a fork of [kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet)
 and runs the same benchmarks.
 
+Results: https://b12n-oss.github.io/is-jolt-fast-yet/
+
 ## Usage
 
 Run the benchmark suite and produce an HTML output:
@@ -41,6 +43,22 @@ Run using an alternative jank or jolt source:
 Add `--dryrun` to print the timings without saving them or rendering the page.
 
 Afterwards, you can check the output `index.html` page for graphical results.
+
+### Publishing
+
+The page is served from the `gh-pages` branch, which holds `index.html` and
+the `data/*.csv` history of every run. `update.sh` writes both into
+`gh-pages-checkout/`, so check that branch out there once:
+
+``` sh
+git worktree add gh-pages-checkout gh-pages
+```
+
+Then `--publish` commits the new page and data and pushes `gh-pages`:
+
+``` sh
+./update.sh --run --local --publish
+```
 
 ## How jolt is measured
 
