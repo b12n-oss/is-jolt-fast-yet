@@ -96,6 +96,62 @@ costs one increment per iteration.
 on maps, lazy seqs, strings, `rand` or sleeping, none of which a region
 accepts.
 
+### How the two native calls compare
+
+The `fib_naive` versions show the difference. In jank you write C++ in a
+string and call it through `cpp/`:
+
+```clojure
+(cpp/raw "
+long ijfy_fib(long n)
+{ return n <= 1 ? n : ijfy_fib(n - 1) + ijfy_fib(n - 2); }
+")
+
+(cpp/ijfy_fib 30)   ; jank's boxed 30 converts to long at the call
+```
+
+In jolt you write Clojure, and jolt translates it to C:
+
+```clojure
+(require '[jolt.native :refer [native defnative]])
+
+(defnative fib [n]
+  (if (<= n 1) n
+      (+ (fib (- n 1)) (fib (- n 2)))))
+
+(defn fib-native [^long n]
+  (native [^long n] (fib n)))   ; the hints say what crosses into C
+```
+
+jolt has no inline C-string form. The nearest thing to `cpp/raw` is C kept in
+a separate library under `:jolt/native` in `deps.edn`, with each function
+declared through `defextern`:
+
+```clojure
+(defextern ^long next-seed [^long s] {:c "xs_next" :header "xorshift.h"})
+```
+
+| | jank `cpp/raw` and `cpp/` | jolt `native` and `defnative` |
+|---|---|---|
+| What you write | any C++ as a string, including templates, the STL and `#include` | a subset of Clojure: `let`, `loop`, arithmetic, arrays, `Math/*` |
+| Compiled by | jank's bundled clang, JIT at `-O3` | MIR's C compiler JIT inside jolt, or `cc` under `jolt build` |
+| Types | any C++ type, with jank converting boxed values at the call | `long`, `double`, `boolean`, and `doubles`, `longs` or `bytes` arrays |
+| Checks | none: overflow is undefined behaviour, indexes aren't bounds-checked, a bad pointer crashes | overflow raises `ArithmeticException`, bad indexes raise, and an ownership checker frees owned arrays and rules out leaks at compile time |
+| Results | whatever the C++ computes | the same results and exceptions as hinted Clojure on the JVM |
+| Data in | no direct hand-off of a jank collection, so `histogram` pushes each sample into a global `std::vector` during setup | a `double-array` is borrowed in place, with no copy |
+| Data out | one call per element (`cpp/ijfy_bin k`) | an array the region owns comes back as a fresh `long-array` |
+| Optimizer | full clang `-O3`, which reduced `loop_count` to `return n` until the `asm volatile` went in | no loop folding seen in these benches, and a range analysis removes checks it can prove never fire |
+| Other native code | any C++ function, constructor or member through `cpp/` | `defnative` helpers, or C declared with `defextern` |
+| Built at runtime | `cpp/raw` is itself evaluated at runtime | `native-fn` compiles a region from quoted forms |
+
+So jank gives you all of C++ and none of its safety, in a string jank can't
+check until clang compiles it. jolt keeps the code in Clojure along with
+Clojure's checks and answers, but only for numeric code over primitive arrays.
+Anything else means writing C separately and binding it with `defextern`.
+On these benches jank-native comes out ahead, which is what you'd expect from
+clang `-O3` compiling unchecked C++ against MIR compiling checked C. The page
+shows by how much.
+
 jank renamed its eager-JIT flag from `--eagerness eager` to `--eager`. The
 harness passes `--eager` by default. `--local` switches to the old spelling when
 the installed jank still uses it, and `IJFY_JANK_EAGER_FLAG` overrides it
