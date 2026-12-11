@@ -1,5 +1,5 @@
 ---
-title: "Is jank fast yet?"
+title: "Is jolt fast yet?"
 execute:
   echo: false
 format:
@@ -9,9 +9,12 @@ format:
 jupyter: python3
 ---
 
-This page monitors relative performance of Clojure implementations over time.
+This page monitors relative performance of Clojure implementations over time,
+with [jolt](https://github.com/jolt-lang/jolt) running alongside Clojure,
+babashka and jank.
 
-[github.com:kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet)
+Forked from [github.com:kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet),
+which is also where the benchmark sources live.
 
 ```{python}
 import os

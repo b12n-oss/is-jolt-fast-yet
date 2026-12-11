@@ -9,6 +9,14 @@ from pathlib import Path
 CLJ_CMD = os.environ.get("IJFY_CLJ_CMD", "clj")
 BB_CMD = os.environ.get("IJFY_BB_CMD", "bb")
 JANK_CMD = os.environ.get("IJFY_JANK_CMD", "jank")
+JOLT_CMD = os.environ.get("IJFY_JOLT_CMD", "jolt")
+
+# jank's eager-JIT flag. Older releases, such as the Homebrew 0.1-alpha,
+# spell it "--eagerness eager" and reject "--eager".
+JANK_EAGER_FLAG = os.environ.get("IJFY_JANK_EAGER_FLAG", "--eager").split()
+
+# Comma-separated runner names to run, e.g. "jolt,clojure". Empty runs all.
+RUNNERS = [r for r in os.environ.get("IJFY_RUNNERS", "").split(",") if r]
 
 DRYRUN = os.environ.get("IJFY_DRYRUN", "False").lower() == "true"
 OUTPUT_DIR = os.environ["IJFY_OUTPUT_DIR"]
@@ -106,7 +114,7 @@ class JankRunner(Runner):
                 "--module-path",
                 "lib:vendor/ruuter/src",
                 "-O3",
-                "--eager",
+                *JANK_EAGER_FLAG,
                 "run",
                 str(file),
             ]
@@ -114,11 +122,38 @@ class JankRunner(Runner):
         return parse_time_macro(result.stdout)
 
 
+class JoltRunner(Runner):
+    def _run_jolt(args: list[str]):
+        cmd = f"{JOLT_CMD} {' '.join(args)}"
+        return subprocess.run(
+            cmd,
+            shell=True,
+            capture_output=True,
+            text=True,
+        )
+
+    def name(self) -> str:
+        return "jolt"
+
+    def version(self) -> str:
+        result = JoltRunner._run_jolt(["--version"])
+        match = re.search(r"jolt v(\S+)", result.stdout)
+        return match.group(1)
+
+    def run(self, file: Path) -> float:
+        # -Scp skips deps.edn resolution. jolt loads lib/harness.jolt ahead
+        # of lib/harness.clj.
+        result = JoltRunner._run_jolt(["-Scp", "lib:vendor/ruuter/src", str(file)])
+        return parse_time_macro(result.stdout)
+
+
 if __name__ == "__main__":
     start_time = datetime.now(timezone.utc)
     print(start_time)
 
-    runners = [ClojureRunner(), BabashkaRunner(), JankRunner()]
+    runners = [ClojureRunner(), BabashkaRunner(), JankRunner(), JoltRunner()]
+    if RUNNERS:
+        runners = [r for r in runners if r.name() in RUNNERS]
     benches = list(Path("benches").glob("*.cljc"))
 
     for bench in benches:

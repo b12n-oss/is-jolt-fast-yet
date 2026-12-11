@@ -1,0 +1,28 @@
+(ns harness)
+
+;; jolt loads harness.jolt ahead of harness.clj, the same way bb picks
+;; harness.bb and jank picks harness.jank.
+;;
+;; jolt compiles ahead of time, so there's no JIT to warm up. A few warmup
+;; calls still run first so lazy init and caches don't land in the samples.
+;; Then the mean over `epochs` calls is reported in seconds.
+
+(def bench-opts {:warmup 3
+                 :epochs 100})
+
+;; Results go here so the call can't be dropped as dead code.
+(def sink (volatile! nil))
+
+(defmacro bench [expr]
+  `(let [warmup# (:warmup bench-opts)
+         epochs# (:epochs bench-opts)]
+     (dotimes [_# warmup#]
+       (vreset! sink ~expr))
+     (let [start# (System/nanoTime)]
+       (dotimes [_# epochs#]
+         (vreset! sink ~expr))
+       (let [end#      (System/nanoTime)
+             duration# (-> (- end# start#)
+                           (* 1e-9)
+                           (/ epochs#))]
+         (println "Elapsed time:" (format "%f" duration#) "s")))))
