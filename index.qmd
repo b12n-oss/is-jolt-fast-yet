@@ -43,6 +43,16 @@ dfs = [
     for p in bench_file_paths
 ]
 
+# One fixed colour per runtime, shared by every chart, so a runtime keeps its
+# colour whichever runtimes a bench has.
+RUNTIMES = ["clojure", "babashka", "jank", "jank-native", "jolt", "jolt-native"]
+COLORS = dict(
+    zip(
+        RUNTIMES,
+        ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17"],
+    )
+)
+
 # Compute a common X range for all plots.
 xmin = min(df["start_time"].min() for df in dfs)
 xmax = datetime.now(UTC)
@@ -55,8 +65,59 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
 
     print(f"### {title} <sup><small>[src]({source_url})<small></sup>")
 
-    # Times are shown relative to the first data point of the fastest dialect.
-    ybaseline = df.groupby("language").nth(0)["duration_ms"].min()
+    # Latest run of each runtime, fastest at the top.
+    latest = (
+        df.sort_values("start_time")
+        .groupby("language")
+        .tail(1)
+        .sort_values("duration_ms")
+    )
+    bars = px.bar(
+        latest,
+        x="duration_ms",
+        y="language",
+        orientation="h",
+        color="language",
+        color_discrete_map=COLORS,
+        text="duration_ms",
+        template="plotly_white",
+        hover_name="language",
+        hover_data={
+            "start_time": True,
+            "version": True,
+            "duration_ms": ":.3f",
+            "language": False,
+        },
+        labels={
+            "duration_ms": "Latest run (ms per call)",
+            "language": "",
+            "start_time": "Run Date (UTC)",
+            "version": "Version",
+        },
+        height=60 + 34 * len(latest),
+    )
+    bars.update_traces(
+        texttemplate="%{x:.3~g} ms",
+        textposition="outside",
+        cliponaxis=False,
+        marker_cornerradius=4,
+    )
+    bars.update_xaxes(fixedrange=True, showgrid=False)
+    bars.update_yaxes(fixedrange=True)
+    bars.update_layout(
+        showlegend=False,
+        bargap=0.25,
+        margin=dict(t=10, b=40, r=70),
+        dragmode=None,
+        clickmode=None,
+    )
+    bars.show(config={"displayModeBar": False})
+
+    # Times over runs are relative to the first data point of the fastest
+    # plain runtime. The -native series are left out of the baseline, so they
+    # show below 1x instead of stretching every other line upward.
+    plain = df[~df["language"].str.endswith("-native")]
+    ybaseline = plain.groupby("language").nth(0)["duration_ms"].min()
     df["relative"] = df["duration_ms"] / ybaseline
 
     fig = px.line(
@@ -65,6 +126,8 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
         y="relative",
         range_x=[xmin, xmax],
         color="language",
+        color_discrete_map=COLORS,
+        category_orders={"language": RUNTIMES},
         template="plotly_white",
         hover_name="language",
         hover_data=["start_time", "version", "relative", "duration_ms"],
