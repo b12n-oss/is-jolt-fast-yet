@@ -1,0 +1,8 @@
+# Python packages quarto needs to render index.qmd. update.sh --local
+# installs them into .venv-render with uv.
+pandas
+plotly
+nbformat
+nbclient
+ipykernel
+pyyaml

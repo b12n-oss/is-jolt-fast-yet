@@ -63,7 +63,7 @@ def show(fig):
     global _plotlyjs_included
     html = fig.to_html(
         full_html=False,
-        include_plotlyjs=False if _plotlyjs_included else "cdn",
+        include_plotlyjs=not _plotlyjs_included,
         config=PLOT_CONFIG,
     )
     _plotlyjs_included = True

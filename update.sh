@@ -123,6 +123,23 @@ if [ "$RUN" = true ]; then
 fi
 
 if [ "$DRYRUN" = false ]; then
+    # Outside nix, give quarto a Python with the page's packages. A
+    # QUARTO_PYTHON already set wins.
+    if [ "$LOCAL" = true ] && [ -z "${QUARTO_PYTHON:-}" ]; then
+        RENDER_VENV=".venv-render"
+        if ! command -v uv >/dev/null; then
+            echo "Error: rendering with --local needs uv, or QUARTO_PYTHON set to a"
+            echo "Python with the packages in render-requirements.txt."
+            exit 1
+        fi
+        if [ ! -x "$RENDER_VENV/bin/python" ]; then
+            echo "Creating $RENDER_VENV for rendering"
+            uv venv -q "$RENDER_VENV"
+        fi
+        uv pip install -q -p "$RENDER_VENV/bin/python" -r render-requirements.txt
+        export QUARTO_PYTHON="$PWD/$RENDER_VENV/bin/python"
+    fi
+
     echo "Rendering website to $IJFY_OUTPUT_DIR"
     quarto render index.qmd --output-dir $IJFY_OUTPUT_DIR --no-clean
 fi

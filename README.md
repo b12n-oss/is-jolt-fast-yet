@@ -16,7 +16,10 @@ Run the benchmark suite and produce an HTML output:
 ```
 
 That fetches every runtime through nix. If you don't have nix, `--local` uses
-whatever `clj`, `bb`, `jank` and `jolt` are on your `PATH`:
+whatever `clj`, `bb`, `jank` and `jolt` are on your `PATH`. To render the
+page it also needs [uv](https://docs.astral.sh/uv/), which it uses to put the
+packages in `render-requirements.txt` into `.venv-render`, unless
+`QUARTO_PYTHON` already points at a Python that has them:
 
 ``` sh
 ./update.sh --run --local
