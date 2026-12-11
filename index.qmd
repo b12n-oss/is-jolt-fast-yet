@@ -53,6 +53,23 @@ COLORS = dict(
     )
 )
 
+PLOT_CONFIG = {"displayModeBar": False}
+_plotlyjs_included = False
+
+
+def show(fig):
+    """Print a chart as raw HTML. plotly.js goes into the page once, with the
+    first chart; fig.show() would embed its own copy for every chart."""
+    global _plotlyjs_included
+    html = fig.to_html(
+        full_html=False,
+        include_plotlyjs=False if _plotlyjs_included else "cdn",
+        config=PLOT_CONFIG,
+    )
+    _plotlyjs_included = True
+    print(f"\n```{{=html}}\n{html}\n```\n")
+
+
 # Compute a common X range for all plots.
 xmin = min(df["start_time"].min() for df in dfs)
 xmax = datetime.now(UTC)
@@ -111,7 +128,7 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
         dragmode=None,
         clickmode=None,
     )
-    bars.show(config={"displayModeBar": False})
+    show(bars)
 
     # Times over runs are relative to the first data point of the fastest
     # plain runtime. The -native series are left out of the baseline, so they
@@ -154,5 +171,5 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
             title_text="Language",
         ),
     )
-    fig.show(config={"displayModeBar": False})
+    show(fig)
 ```
