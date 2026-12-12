@@ -72,6 +72,24 @@ colours; `theme-charts.html` holds the dark-mode steps of the same hues and
 restyles every chart when the theme changes, so a colour change goes in both
 files.
 
+### Reading the charts
+
+Each bench gets two charts. The bar chart shows each runtime's latest run in
+ms per call, on a log scale so that 0.1 ms and 400 ms both fit. A bar on a log
+axis starts at the axis's left edge, which makes the left edge decide how long
+the bars look. If plotly picks it, the edge lands just under the fastest run.
+Then sleep_100's 103 ms and 104 ms came out as a stub next to a bar about 18
+times as long. So `index.qmd` starts the axis a whole power of ten below the
+fastest run, and two runs that take about the same time get bars of about the
+same length.
+
+The line chart shows each run as a multiple of a baseline: the first run of
+whichever plain runtime was fastest at the start. The native series are left
+out of the baseline, so they can sit below 1x. The y-axis always covers at
+least 1x to 1.5x. Without that floor, plotly zoomed in on whatever spread the
+data had, and on sleep_100 a run 0.9% slower than the others reached the top
+of the chart. A bench with a wider spread gets a taller axis as usual.
+
 ## How jolt is measured
 
 Each runtime loads its own copy of the `harness` namespace from `lib/`. jolt
