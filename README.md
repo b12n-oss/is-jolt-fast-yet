@@ -5,7 +5,7 @@ Tracks relative runtime performance of Clojure dialects over time, with
 jank. It's a fork of [kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet)
 and runs the same benchmarks.
 
-Results: https://b12n-oss.github.io/is-jolt-fast-yet/
+Results: https://jlt-commons.github.io/is-jolt-fast-yet/
 
 ## Usage
 

@@ -16,8 +16,10 @@ whose hot loop can move into native code: a
 [native region](https://jolt-lang.net/docs/native-regions.html) compiled to C
 for jolt, and C++ through `cpp/raw` for jank.
 
-Forked from [github.com:kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet),
-which is also where the benchmark sources live.
+The harness, benches and data live in
+[jlt-commons/is-jolt-fast-yet](https://github.com/jlt-commons/is-jolt-fast-yet),
+a fork of [kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet)
+that runs the same benchmarks.
 
 ```{python}
 import os
@@ -77,7 +79,7 @@ xmax = datetime.now(UTC)
 for bench_file_path, df in zip(bench_file_paths, dfs):
     title = bench_file_path.stem
     source_url = (
-        f"https://github.com/kylc/is-jank-fast-yet/blob/master/benches/{title}.cljc"
+        f"https://github.com/jlt-commons/is-jolt-fast-yet/blob/main/benches/{title}.cljc"
     )
 
     print(f"### {title} <sup><small>[src]({source_url})<small></sup>")
