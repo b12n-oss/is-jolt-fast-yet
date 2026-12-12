@@ -63,6 +63,15 @@ Then `--publish` commits the new page and data and pushes `gh-pages`:
 ./update.sh --run --local --publish
 ```
 
+Leave out `--run` to re-render and republish from the saved data without
+running the benchmarks again.
+
+The page follows the reader's light or dark system setting, and the switch at
+its top right flips it. `index.qmd` draws the charts with the light-mode
+colours; `theme-charts.html` holds the dark-mode steps of the same hues and
+restyles every chart when the theme changes, so a colour change goes in both
+files.
+
 ## How jolt is measured
 
 Each runtime loads its own copy of the `harness` namespace from `lib/`. jolt

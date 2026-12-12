@@ -1,0 +1,50 @@
+<script>
+// Restyle the plotly charts to match the page theme. Quarto puts
+// quarto-light or quarto-dark on <body> and swaps it when the toggle is used.
+(function () {
+  var SERIES = {
+    light: {clojure: "#257de0", babashka: "#f47230", jank: "#00b894",
+            "jank-native": "#f2a600", jolt: "#ee7fac", "jolt-native": "#008a17"},
+    dark:  {clojure: "#338ced", babashka: "#e76624", jank: "#00a888",
+            "jank-native": "#d28e05", jolt: "#e24d8b", "jolt-native": "#0aac23"}
+  };
+  var INK = {
+    light: {text: "#2a3f5f", grid: "#ebf0f8", line: "#c8d4e3", hover: "#ffffff"},
+    dark:  {text: "#e0e0e0", grid: "#3a3a3a", line: "#5a5a5a", hover: "#303030"}
+  };
+  function mode() {
+    return document.body.classList.contains("quarto-dark") ? "dark" : "light";
+  }
+  var current = null;
+  function apply() {
+    var m = mode();
+    if (m === current || !window.Plotly) return;
+    current = m;
+    var ink = INK[m], series = SERIES[m];
+    document.querySelectorAll(".plotly-graph-div").forEach(function (gd) {
+      if (!gd.data) return;
+      var colors = gd.data.map(function (t) { return series[t.name] || null; });
+      Plotly.restyle(gd, {"marker.color": colors, "line.color": colors,
+                          "textfont.color": ink.text});
+      Plotly.relayout(gd, {
+        "font.color": ink.text,
+        "xaxis.gridcolor": ink.grid, "yaxis.gridcolor": ink.grid,
+        "xaxis.linecolor": ink.line, "yaxis.linecolor": ink.line,
+        "xaxis.zerolinecolor": ink.line, "yaxis.zerolinecolor": ink.line,
+        "hoverlabel.bgcolor": ink.hover, "hoverlabel.font.color": ink.text
+      });
+    });
+  }
+  function start() {
+    apply();
+    new MutationObserver(apply).observe(document.body,
+      {attributes: true, attributeFilter: ["class"]});
+  }
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+  window.addEventListener("load", apply);
+})();
+</script>

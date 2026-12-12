@@ -1,4 +1,5 @@
 *.html
+!/theme-charts.html
 /data
 /target
 

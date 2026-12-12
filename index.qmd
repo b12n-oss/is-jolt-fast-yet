@@ -6,6 +6,11 @@ format:
   html:
     embed-resources: true
     css: custom.css
+    theme:
+      light: default
+      dark: darkly
+    respect-user-color-scheme: true
+    include-after-body: theme-charts.html
 jupyter: python3
 ---
 
@@ -46,7 +51,9 @@ dfs = [
 ]
 
 # One fixed colour per runtime, shared by every chart, so a runtime keeps its
-# colour whichever runtimes a bench has.
+# colour whichever runtimes a bench has. These are the light-mode steps; the
+# dark steps of the same hues are in theme-charts.html, which restyles every
+# chart when the page theme changes.
 RUNTIMES = ["clojure", "babashka", "jank", "jank-native", "jolt", "jolt-native"]
 COLORS = dict(
     zip(
@@ -56,6 +63,9 @@ COLORS = dict(
 )
 
 PLOT_CONFIG = {"displayModeBar": False}
+
+# Transparent backgrounds so a chart sits on whichever page theme is active.
+CLEAR = dict(paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)")
 _plotlyjs_included = False
 
 
@@ -107,8 +117,9 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
             "duration_ms": ":.3f",
             "language": False,
         },
+        log_x=True,
         labels={
-            "duration_ms": "Latest run (ms per call)",
+            "duration_ms": "Latest run (ms per call, log scale)",
             "language": "",
             "start_time": "Run Date (UTC)",
             "version": "Version",
@@ -121,9 +132,11 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
         cliponaxis=False,
         marker_cornerradius=4,
     )
-    bars.update_xaxes(fixedrange=True, showgrid=False)
-    bars.update_yaxes(fixedrange=True)
+    # Label only the powers of ten; the minor ticks crowd the axis otherwise.
+    bars.update_xaxes(fixedrange=True, showgrid=False, dtick=1)
+    bars.update_yaxes(fixedrange=True, showgrid=False)
     bars.update_layout(
+        **CLEAR,
         showlegend=False,
         bargap=0.25,
         margin=dict(t=10, b=40, r=70),
@@ -156,21 +169,33 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
             "language": "Language",
             "version": "Version",
         },
-        height=300,
+        height=340,
         markers=True,
     )
-    fig.update_xaxes(tickformat="%-m/%-d\n%Y", title_text=None, fixedrange=True)
+    # The ticks show dates only, so while the history is short keep them a
+    # day apart; otherwise plotly puts several on the same day.
+    short = xmax - xmin < pd.Timedelta(days=14)
+    fig.update_xaxes(
+        tickformat="%-m/%-d\n%Y",
+        title_text=None,
+        fixedrange=True,
+        dtick=86_400_000 if short else None,
+    )
     fig.update_yaxes(ticksuffix="x", fixedrange=True)
+    # The legend goes under this chart's own axis; above the plot it read as
+    # the bar chart's legend.
     fig.update_layout(
+        **CLEAR,
         dragmode=None,
         clickmode=None,
+        margin=dict(t=10),
         legend=dict(
             orientation="h",
-            yanchor="bottom",
-            y=1.02,
+            yanchor="top",
+            y=-0.18,
             xanchor="right",
             x=1,
-            title_text="Language",
+            title_text=None,
         ),
     )
     show(fig)
