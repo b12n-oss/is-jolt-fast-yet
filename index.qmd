@@ -27,6 +27,7 @@ a fork of [kylc/is-jank-fast-yet](https://github.com/kylc/is-jank-fast-yet)
 that runs the same benchmarks.
 
 ```{python}
+import math
 import os
 from pathlib import Path
 from datetime import datetime, UTC
@@ -132,8 +133,14 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
         cliponaxis=False,
         marker_cornerradius=4,
     )
+    # A bar on a log axis starts at the axis's left edge, and autorange puts
+    # that edge just under the smallest value, so 103 ms against 104 ms drew
+    # as one stub and one full-width bar. Start the axis a whole decade below
+    # the fastest run instead, so bar length tracks the ratio between runs.
     # Label only the powers of ten; the minor ticks crowd the axis otherwise.
-    bars.update_xaxes(fixedrange=True, showgrid=False, dtick=1)
+    lo = math.floor(math.log10(latest["duration_ms"].min())) - 1
+    hi = math.log10(latest["duration_ms"].max()) + 0.05
+    bars.update_xaxes(fixedrange=True, showgrid=False, dtick=1, range=[lo, hi])
     bars.update_yaxes(fixedrange=True, showgrid=False)
     bars.update_layout(
         **CLEAR,
