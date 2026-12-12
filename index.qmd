@@ -188,7 +188,14 @@ for bench_file_path, df in zip(bench_file_paths, dfs):
         fixedrange=True,
         dtick=86_400_000 if short else None,
     )
-    fig.update_yaxes(ticksuffix="x", fixedrange=True)
+    # Keep 1x to 1.5x in view. When every runtime is within a percent of
+    # the others, as on sleep_100, autorange zoomed in on that noise and put
+    # a 0.9% slower run at the top of the chart.
+    fig.update_yaxes(
+        ticksuffix="x",
+        fixedrange=True,
+        autorangeoptions=dict(include=[1, 1.5]),
+    )
     # The legend goes under this chart's own axis; above the plot it read as
     # the bar chart's legend.
     fig.update_layout(
